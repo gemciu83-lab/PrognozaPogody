@@ -58,9 +58,16 @@ function dayCondition(day){
 }
 function renderToday(current){
   const c=conditions(current);$('currentGraphic').innerHTML=weatherIcon(c);$('conditionNow').textContent=c.label;
-  const today=C.daily(rowsNow,zone())[0];
-  $('todaySummary').textContent=today?'Do końca dnia: '+fmt(today.min)+' do '+fmt(today.max)+'°C · opady '+fmt(today.rain.mean)+' mm · maks. porywy '+fmt(today.wind.max,0)+' km/h':'';
-  $('nextHours').innerHTML=rowsNow.filter(r=>r.time>=Math.floor(Date.now()/3600000)*3600).slice(0,8).map(r=>{const c=conditions(r);return '<article class="hour-preview"><time>'+timeLabel(r.time)+'</time>'+weatherIcon(c)+'<span>'+c.label+'</span><strong>'+fmt(r.temperature_2m.mean)+'°C</strong><small>'+fmt(r.precipitation.mean)+' mm</small></article>';}).join('');
+    const start=Math.floor(Date.now()/3600000)*3600;
+    const upcoming=rowsNow.filter(r=>r.time>=start&&r.time<start+12*3600);
+    const temperatures=upcoming.map(r=>r.temperature_2m.mean).filter(C.numeric);
+    const gusts=upcoming.map(r=>r.wind_gusts_10m.max).filter(C.numeric);
+    const ids=[...new Set(upcoming.flatMap(r=>r.members.map(m=>m.id)))];
+    const rain=C.stats(ids.map(id=>{const members=upcoming.map(r=>r.members.find(m=>m.id===id));return upcoming.length===12&&members.every(m=>m&&C.numeric(m.precipitation))?members.reduce((sum,m)=>sum+m.precipitation,0):null;}));
+    $('todaySummary').textContent=upcoming.length
+      ?'Temperatura: '+fmt(temperatures.length?Math.min(...temperatures):null)+' do '+fmt(temperatures.length?Math.max(...temperatures):null)+'°C · opady przez 12 h: '+fmt(rain.mean)+' mm · maks. porywy: '+fmt(gusts.length?Math.max(...gusts):null,0)+' km/h'+(upcoming.length<12?' · niepełne dane ('+upcoming.length+'/12 godzin)':'')
+      :'Brak danych na najbliższe 12 godzin.';
+    $('nextHours').innerHTML=upcoming.map(r=>{const c=conditions(r);return '<article class="hour-preview"><time>'+timeLabel(r.time)+'</time>'+weatherIcon(c)+'<span>'+c.label+'</span><strong>'+fmt(r.temperature_2m.mean)+'°C</strong><small>'+fmt(r.precipitation.mean)+' mm</small></article>';}).join('');
 }
 
 function render(){
